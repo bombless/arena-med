@@ -1,0 +1,18 @@
+{
+  "name": "harmonic-mean-arena",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Harmonic Mean Arena — Human Preference Arena for animated mathematical explanations",
+  "scripts": {
+    "dev:api": "pnpm --filter @hma/api dev",
+    "dev:web": "pnpm --filter @hma/web dev",
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "seed:demo": "pnpm --filter @hma/api seed:demo",
+    "rebuild:ratings": "pnpm --filter @hma/api rebuild:ratings"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2"
+  }
+}

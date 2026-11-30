@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/components/videocard.tsx","./src/pages/aboutpage.tsx","./src/pages/arenapage.tsx","./src/pages/datapage.tsx","./src/pages/historypage.tsx","./src/pages/leaderboardpage.tsx","./src/pages/statspage.tsx"],"version":"5.8.2"}
