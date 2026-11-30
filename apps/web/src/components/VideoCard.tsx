@@ -1,34 +1,33 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AnonymousVideoDTO } from '@hma/shared';
-import { Film, Play, RotateCcw } from 'lucide-react';
+import type { OpaqueBattleVideoDTO } from '@hma/shared';
+import { AlertTriangle, Film, Play, RefreshCw, RotateCcw } from 'lucide-react';
 
 interface VideoCardProps {
   label: 'A' | 'B';
-  video: AnonymousVideoDTO;
+  video: OpaqueBattleVideoDTO;
   isSelected?: boolean;
   syncPlayTrigger?: number;
 }
 
 /**
  * Displays an anonymous candidate video in a 16:9 frame.
- * If the video is a synthetic demo placeholder that cannot be decoded as MP4,
- * renders an interactive geometric Harmonic Mean preview instead of a broken player.
+ * Never exposes filenames, model metadata, or source code.
  */
 export function VideoCard({ label, video, isSelected, syncPlayTrigger }: VideoCardProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [fallbackMode, setFallbackMode] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
-    setFallbackMode(false);
-  }, [video.id]);
+    setLoadError(false);
+  }, [video.videoUrl]);
 
   useEffect(() => {
-    if (!syncPlayTrigger || !videoRef.current || fallbackMode) return;
+    if (!syncPlayTrigger || !videoRef.current || loadError) return;
     videoRef.current.currentTime = 0;
     videoRef.current.play().catch(() => {
       // Autoplay may be blocked by browser policy
     });
-  }, [syncPlayTrigger, fallbackMode]);
+  }, [syncPlayTrigger, loadError]);
 
   const badgeColors =
     label === 'A'
@@ -48,17 +47,11 @@ export function VideoCard({ label, video, isSelected, syncPlayTrigger }: VideoCa
       {/* Header Bar */}
       <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-3">
         <div className="flex items-center gap-2.5">
-          <span className={`inline-flex items-center rounded-lg border px-2.5 py-0.5 font-mono text-xs font-semibold ${badgeColors}`}>
-            Model {label}
+          <span
+            className={`inline-flex items-center rounded-lg border px-2.5 py-0.5 font-mono text-xs font-semibold ${badgeColors}`}
+          >
+            Candidate {label}
           </span>
-          <span className="font-mono text-xs text-[var(--text-muted)]">
-            {video.id.slice(0, 8)}
-          </span>
-          {video.isDemo && (
-            <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-400 border border-amber-500/25">
-              DEMO
-            </span>
-          )}
         </div>
         <div className="flex items-center gap-2 font-mono text-[11px] text-[var(--text-muted)]">
           <span>
@@ -73,20 +66,36 @@ export function VideoCard({ label, video, isSelected, syncPlayTrigger }: VideoCa
 
       {/* 16:9 Stage */}
       <div className="relative aspect-video w-full bg-slate-950">
-        {!fallbackMode ? (
+        {!loadError ? (
           <video
             ref={videoRef}
-            key={video.id}
-            src={video.url}
+            key={video.videoUrl}
+            src={video.videoUrl}
             controls
             playsInline
             loop
             preload="metadata"
-            onError={() => setFallbackMode(true)}
+            onError={() => setLoadError(true)}
             className="h-full w-full object-contain"
           />
         ) : (
-          <DemoGeometricPreview label={label} seed={video.id} />
+          <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center text-slate-300">
+            <AlertTriangle className="h-7 w-7 text-amber-400" />
+            <div className="space-y-1">
+              <p className="text-sm font-medium">Video failed to load</p>
+              <p className="text-xs text-slate-400">
+                The media stream could not be decoded. You can retry loading or skip this battle.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLoadError(false)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium hover:bg-white/15 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Retry Stream
+            </button>
+          </div>
         )}
       </div>
 
@@ -96,7 +105,7 @@ export function VideoCard({ label, video, isSelected, syncPlayTrigger }: VideoCa
           <Film className="h-3.5 w-3.5" />
           Anonymous Candidate {label}
         </span>
-        {!fallbackMode && (
+        {!loadError && (
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -121,62 +130,6 @@ export function VideoCard({ label, video, isSelected, syncPlayTrigger }: VideoCa
           </div>
         )}
       </div>
-    </div>
-  );
-}
-
-function DemoGeometricPreview({ label, seed }: { label: 'A' | 'B'; seed: string }) {
-  // Deterministic subtle variation per video ID so A and B look distinct in demo mode
-  const hashNum = seed.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-  const aHeight = 55 + (hashNum % 30);
-  const bHeight = 110 + ((hashNum * 7) % 35);
-  const harmonic = (2 * aHeight * bHeight) / (aHeight + bHeight);
-  const accent = label === 'A' ? '#818cf8' : '#34d399';
-
-  return (
-    <div className="flex h-full w-full flex-col items-center justify-center p-4 text-slate-200 math-grid-bg">
-      <svg viewBox="0 0 400 200" className="h-full max-h-[175px] w-full">
-        {/* Baseline */}
-        <line x1="50" y1="170" x2="350" y2="170" stroke="#475569" strokeWidth="1.5" />
-        {/* Left pole a */}
-        <line x1="80" y1="170" x2="80" y2={170 - aHeight} stroke="#94a3b8" strokeWidth="3" />
-        <text x="68" y={170 - aHeight / 2} fill="#cbd5e1" fontSize="11" fontFamily="JetBrains Mono">
-          a
-        </text>
-        {/* Right pole b */}
-        <line x1="320" y1="170" x2="320" y2={170 - bHeight} stroke="#94a3b8" strokeWidth="3" />
-        <text x="328" y={170 - bHeight / 2} fill="#cbd5e1" fontSize="11" fontFamily="JetBrains Mono">
-          b
-        </text>
-        {/* Crossed ladders */}
-        <line x1="80" y1={170 - aHeight} x2="320" y2="170" stroke={accent} strokeWidth="2" strokeOpacity="0.85" />
-        <line x1="320" y1={170 - bHeight} x2="80" y2="170" stroke={accent} strokeWidth="2" strokeOpacity="0.85" />
-        {/* Intersection height H/2 */}
-        {(() => {
-          const xInt = 80 + (240 * aHeight) / (aHeight + bHeight);
-          const hHalf = harmonic / 2;
-          return (
-            <>
-              <line
-                x1={xInt}
-                y1="170"
-                x2={xInt}
-                y2={170 - hHalf}
-                stroke="#f59e0b"
-                strokeWidth="2.5"
-                strokeDasharray="4 3"
-              />
-              <circle cx={xInt} cy={170 - hHalf} r="4" fill="#f59e0b" />
-              <text x={xInt + 6} y={170 - hHalf / 2} fill="#fbbf24" fontSize="11" fontFamily="JetBrains Mono">
-                H/2
-              </text>
-            </>
-          );
-        })()}
-      </svg>
-      <p className="mt-1 font-mono text-[11px] text-slate-400">
-        Demo Placeholder ({label}) · H(a,b) = 2ab/(a+b)
-      </p>
     </div>
   );
 }

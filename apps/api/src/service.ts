@@ -326,6 +326,30 @@ export class ArenaService {
         .prepare(`UPDATE battles SET status = 'voted', completed_at = ? WHERE id = ?`)
         .run(now, battle.id);
 
+      // Update video_pool completed_battle_uses and model_exposure_stats (completed_battles)
+      this.db
+        .prepare(
+          `UPDATE video_pool SET completed_battle_uses = completed_battle_uses + 1
+           WHERE video_id IN (?, ?)`,
+        )
+        .run(battle.video_a_id, battle.video_b_id);
+
+      const canonicalRows = this.db
+        .prepare(`SELECT id, COALESCE(canonical_model_id, id) as cid FROM models WHERE id IN (?, ?)`)
+        .all(metaA.model_id, metaB.model_id) as Array<{ id: string; cid: string }>;
+      const upsertExposure = this.db.prepare(
+        `INSERT INTO model_exposure_stats (canonical_model_id, completed_battles, recent_completed_battles, last_completed_at, updated_at)
+         VALUES (?, 1, 1, ?, ?)
+         ON CONFLICT(canonical_model_id) DO UPDATE SET
+           completed_battles = completed_battles + 1,
+           recent_completed_battles = recent_completed_battles + 1,
+           last_completed_at = excluded.last_completed_at,
+           updated_at = excluded.updated_at`,
+      );
+      for (const cr of canonicalRows) {
+        upsertExposure.run(cr.cid, now, now);
+      }
+
       if (elo.applied) {
         const insertEvent = this.db.prepare(
           `INSERT INTO rating_events (id, vote_id, model_id, rating_before, rating_after, delta, created_at)
@@ -387,8 +411,10 @@ export class ArenaService {
     const voterHash = req?.voterToken ? hashVoterToken(req.voterToken) : null;
 
     const tx = this.db.transaction(() => {
-      const battle = this.db.prepare('SELECT id, status FROM battles WHERE id = ?').get(battleId) as
-        | { id: string; status: string }
+      const battle = this.db
+        .prepare('SELECT id, status, server_model_a_id, server_model_b_id FROM battles WHERE id = ?')
+        .get(battleId) as
+        | { id: string; status: string; server_model_a_id: string | null; server_model_b_id: string | null }
         | undefined;
       if (!battle) {
         throw new ApiError(404, 'BATTLE_NOT_FOUND', 'Battle not found.');
@@ -398,6 +424,16 @@ export class ArenaService {
         this.db
           .prepare(`INSERT INTO skip_events (id, battle_id, voter_token_hash, created_at) VALUES (?, ?, ?, ?)`)
           .run(crypto.randomUUID(), battleId, voterHash, now);
+
+        const skipExposure = this.db.prepare(
+          `INSERT INTO model_exposure_stats (canonical_model_id, skipped_battles, updated_at)
+           VALUES (?, 1, ?)
+           ON CONFLICT(canonical_model_id) DO UPDATE SET
+             skipped_battles = skipped_battles + 1,
+             updated_at = excluded.updated_at`,
+        );
+        if (battle.server_model_a_id) skipExposure.run(battle.server_model_a_id, now);
+        if (battle.server_model_b_id) skipExposure.run(battle.server_model_b_id, now);
       }
     });
 

@@ -9,6 +9,68 @@ export type BattleStatus = (typeof BATTLE_STATUSES)[number];
 export const GENERATION_STATUSES = ['queued', 'generated', 'rendered', 'failed'] as const;
 export type GenerationStatus = (typeof GENERATION_STATUSES)[number];
 
+export const GENERATION_JOB_STATUSES = ['queued', 'generating', 'rendering', 'ready', 'failed'] as const;
+export type GenerationJobStatus = (typeof GENERATION_JOB_STATUSES)[number];
+
+export const CAPABILITY_STATUSES = ['unchecked', 'passed', 'failed', 'temporarily_unavailable'] as const;
+export type CapabilityStatus = (typeof CAPABILITY_STATUSES)[number];
+
+export const ALIAS_MATCH_METHODS = ['manual', 'exact', 'normalized'] as const;
+export type AliasMatchMethod = (typeof ALIAS_MATCH_METHODS)[number];
+
+export const ALIAS_REVIEW_STATUSES = ['approved', 'pending_review', 'rejected'] as const;
+export type AliasReviewStatus = (typeof ALIAS_REVIEW_STATUSES)[number];
+
+export const DEFAULT_POOL_CONFIG = {
+  initialPoolSize: 10,
+  targetPoolSize: 20,
+  softPoolCap: 30,
+  newVideosPerBattle: 1,
+  globalRenderConcurrency: 1,
+  perModelGenerationConcurrency: 1,
+  maxGenerationRetries: 2,
+  maxPendingJobs: 10,
+  minimumModelBattles: 5,
+  eloScale: 200,
+  samplingPolicyVersion: 'v1.0',
+} as const;
+
+export const CreateBattleRequestSchema = z.object({
+  idempotencyKey: z.string().min(8).max(128).optional(),
+  promptVersion: z.string().min(1).max(64).optional(),
+});
+export type CreateBattleRequest = z.infer<typeof CreateBattleRequestSchema>;
+
+export interface OpaqueBattleVideoDTO {
+  videoUrl: string;
+  durationMs: number;
+  width: number;
+  height: number;
+  fps: number;
+}
+
+export interface BattleDetailResponse {
+  battleId: string;
+  status: 'ready' | 'voted' | 'skipped';
+  prompt: BattlePromptDTO;
+  videos: {
+    A: OpaqueBattleVideoDTO;
+    B: OpaqueBattleVideoDTO;
+  };
+  totalVotes: number;
+  choice?: VoteChoice;
+  revealedModels?: {
+    modelA: { id: string; displayName: string; provider: string };
+    modelB: { id: string; displayName: string; provider: string };
+  };
+}
+
+export interface PoolNotReadyResponse {
+  error: 'pool_not_ready';
+  message: string;
+  retryAfterSeconds: number;
+}
+
 export const DEFAULT_ELO_CONFIG = {
   initialRating: 1000,
   kFactor: 32,

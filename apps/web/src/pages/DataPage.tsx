@@ -14,7 +14,7 @@ export function DataPage() {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
         <a
           href={api.votesCsvUrl}
           download
@@ -52,6 +52,26 @@ export function DataPage() {
           <div className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent)]">
             <Download className="h-3.5 w-3.5" />
             Download export.json
+          </div>
+        </a>
+
+        <a
+          href={api.samplingAuditUrl}
+          download
+          className="flex flex-col justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 hover:border-indigo-500/50 transition-colors"
+        >
+          <div className="space-y-2">
+            <div className="inline-flex rounded-lg bg-amber-500/15 p-2 text-amber-400">
+              <FileJson className="h-5 w-5" />
+            </div>
+            <h2 className="text-base font-semibold">Sampling Audit JSON</h2>
+            <p className="text-xs text-[var(--text-secondary)]">
+              De-identified sampling policy weights, pair repeat counts, PRNG seeds, and model sync runs.
+            </p>
+          </div>
+          <div className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent)]">
+            <Download className="h-3.5 w-3.5" />
+            Download sampling-audit.json
           </div>
         </a>
       </div>

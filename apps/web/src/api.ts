@@ -1,4 +1,5 @@
 import type {
+  BattleDetailResponse,
   BattleHistoryResponse,
   LeaderboardResponse,
   NextBattleResponse,
@@ -7,6 +8,15 @@ import type {
   VoteChoice,
   VoteResponse,
 } from '@hma/shared';
+
+export class PoolNotReadyClientError extends Error {
+  constructor(
+    public readonly retryAfterSeconds: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api/v1').replace(/\/$/, '');
 
@@ -46,8 +56,15 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
     let message = `Request failed (${res.status})`;
     try {
       const errBody = await res.json();
+      if (res.status === 503 && errBody?.error === 'pool_not_ready') {
+        throw new PoolNotReadyClientError(
+          Number(errBody.retryAfterSeconds ?? 15),
+          String(errBody.message ?? 'A new battle is not available yet.'),
+        );
+      }
       if (errBody?.error?.message) message = errBody.error.message;
-    } catch {
+    } catch (e) {
+      if (e instanceof PoolNotReadyClientError) throw e;
       // ignore parse error
     }
     throw new Error(message);
@@ -57,6 +74,15 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  createBattle: (idempotencyKey: string, promptVersion?: string) =>
+    fetchJson<BattleDetailResponse>('/battles', {
+      method: 'POST',
+      body: JSON.stringify({ idempotencyKey, ...(promptVersion ? { promptVersion } : {}) }),
+    }),
+
+  getBattle: (battleId: string) =>
+    fetchJson<BattleDetailResponse>(`/battles/${encodeURIComponent(battleId)}`),
+
   getNextBattle: (promptVersion?: string) => {
     const q = promptVersion ? `?promptVersion=${encodeURIComponent(promptVersion)}` : '';
     return fetchJson<NextBattleResponse>(`/battles/next${q}`);
@@ -96,4 +122,5 @@ export const api = {
 
   votesCsvUrl: `${API_BASE}/data/votes.csv`,
   exportJsonUrl: `${API_BASE}/data/export.json`,
+  samplingAuditUrl: `${API_BASE}/data/sampling-audit.json`,
 };

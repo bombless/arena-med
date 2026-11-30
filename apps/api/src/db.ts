@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
+import { runMigrations } from './migrations.js';
 
 export type ArenaDatabase = Database.Database;
 
@@ -130,5 +131,6 @@ export function openDatabase(dbPath: string): ArenaDatabase {
   db.pragma('busy_timeout = 5000');
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA_SQL);
+  runMigrations(db);
   return db;
 }
